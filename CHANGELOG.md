@@ -48,6 +48,21 @@ Checked for each candidate by `npm run check:ci`:
   Helium forms with server validation and CSRF, Frames, Streams, morph
   refreshes, permanent elements, and imported behaviors.
 
+## 1.0.0-rc.8 — 2026-11-03
+
+### Fixed
+
+- Turbo morphs no longer hang in browsers that reject `@` attribute names in
+  `setAttribute()` (older Chrome, Firefox, and Safari releases, and jsdom).
+  When a morph changes an attribute such as `@data` or `@click`, the Turbo
+  adapter now copies it itself, and logs an error naming the attribute if it
+  ever cannot, instead of letting Turbo's render throw.
+
+### Documentation
+
+- The Turbo guide explains `@` attributes and morphing and recommends the
+  `data-he-*` form (which Rails tag helpers generate) for Rails views.
+
 ## 1.0.0-rc.7 — 2026-10-01
 
 ### Fixed

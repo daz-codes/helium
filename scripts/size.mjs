@@ -12,12 +12,12 @@ const budgets = {
   "helium.min.js": 13540,
   "helium-lite.min.js": 3000,
   "helium-sse.min.js": 14035,
-  "helium-turbo.min.js": 14470,
-  "helium-turbo-sse.min.js": 14880,
+  "helium-turbo.min.js": 14700,
+  "helium-turbo-sse.min.js": 15115,
   "helium-csp.min.js": 17760,
   "helium-csp-sse.min.js": 18185,
-  "helium-csp-turbo.min.js": 18765,
-  "helium-csp-turbo-sse.min.js": 19185,
+  "helium-csp-turbo.min.js": 18965,
+  "helium-csp-turbo-sse.min.js": 19385,
 };
 
 const rows = [];

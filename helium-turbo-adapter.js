@@ -53,6 +53,35 @@ function detachRendered(scopes) {
   });
 }
 
+// Older engines (and jsdom) apply the pre-2025 DOM rule and reject names such
+// as "@click" in setAttribute(), which is how Idiomorph copies a changed
+// attribute; the morph then throws and Turbo never finishes rendering. On
+// those engines, take over such updates: Turbo announces each element before
+// syncing its attributes, so the incoming attribute can be copied as an
+// already-parsed node, which no name check applies to.
+function copyRejectedAttributes() {
+  try {
+    document.createElement("i").setAttribute("@helium", "");
+    return;
+  } catch {}
+  const incoming = new WeakMap();
+  document.addEventListener("turbo:before-morph-element", event => {
+    if (event.detail.newElement) incoming.set(event.target, event.detail.newElement);
+  });
+  document.addEventListener("turbo:before-morph-attribute", event => {
+    const { attributeName: name, mutationType } = event.detail;
+    if (mutationType !== "update" || name[0] !== "@") return;
+    const element = event.target;
+    const attribute = incoming.get(element)?.getAttributeNode(name);
+    event.preventDefault();
+    if (!attribute) {
+      console.error(`Helium could not morph ${name}; use data-he-*`, element);
+    } else if (element.getAttribute(name) !== attribute.value) {
+      element.setAttributeNode(element.ownerDocument.importNode(attribute, false));
+    }
+  });
+}
+
 const guardRender = (render, scopesFor, after) => function (...args) {
   const restore = detachRendered(scopesFor(...args));
   const finish = () => { restore(); after?.(); };
@@ -154,6 +183,7 @@ export function createTurboAdapter(createBase) {
   }
 
   if (typeof document !== "undefined") {
+    copyRejectedAttributes();
     const autoInit = () => {
       autoTimer = null;
       if (!initialized) helium();

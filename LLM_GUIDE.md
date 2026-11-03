@@ -39,7 +39,9 @@ automatic teardown; a synchronous move between connected parents does not.
 Standard/CSP also reconcile directives added, replaced, or removed on retained
 elements. Lite initializes newly inserted elements but does not observe
 attribute changes. For programmatic attribute changes, use `data-he-*` names because
-DOM `setAttribute()` may reject `@` names:
+DOM `setAttribute()` rejects `@` names in older browsers and jsdom. Turbo morphs
+of `@` attributes are handled by the `/turbo` adapter, but prefer `data-he-*` in
+Rails views (`tag.button data: { he_click: "save()" }`):
 
 ```javascript
 button.setAttribute("data-he-click", "save()")

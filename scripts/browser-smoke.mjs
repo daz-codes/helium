@@ -93,6 +93,21 @@ const server = createServer(async (req, res) => {
         </main>` }));
       return;
     }
+    if (url.pathname === "/turbo/strict-morph") {
+      const token = url.searchParams.get("token") || "default";
+      const version = (turboMorphRequests.get(token) || 0) + 1;
+      turboMorphRequests.set(token, version);
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+      res.end(`<!doctype html><html><head><meta charset="utf-8"><title>Strict ${version}</title>
+        <meta name="turbo-refresh-method" content="morph">
+        <script type="module" src="/test-fixtures/turbo-strict-names.js"></script></head><body>
+        <main id="strict-page" @data="{ version: ${version}, items: [${Array.from({ length: version }, (_, i) => i + 1)}] }">
+          <span id="strict-label" @text="'v${version}:' + version"></span>
+          <button id="strict-inc" @click="version++">Increment</button>
+          <template @for="n in items" :key="n"><i class="strict-row" @text="n"></i></template>
+        </main></body></html>`);
+      return;
+    }
     if (url.pathname === "/turbo/features") {
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
       res.end(turboDocument({ title: "Frames and streams", body: `
@@ -714,6 +729,28 @@ async function testTurboPermanent(baseUrl, browser) {
   });
 }
 
+// Engines that reject "@" names in setAttribute() must not hang Turbo when a
+// morph changes a Helium attribute; the adapter copies those attributes over.
+async function testTurboStrictAttributeNames(baseUrl, browser) {
+  const token = crypto.randomUUID();
+  await withPage(browser, baseUrl, `/turbo/strict-morph?token=${token}`, async page => {
+    await page.waitForFunction(() => window.__turboReady === true);
+    await expectText(page, "#strict-label", "v1:1");
+    assert(await page.evaluate(() => {
+      try { document.body.setAttribute("@probe", ""); return false; } catch { return true; }
+    }), "The strict attribute-name emulation is not active");
+    await page.evaluate(() => window.Turbo.visit(location.href, { action: "replace" }));
+    await page.waitForFunction(() => window.__turboRenders === 1, null, { timeout: 5000 })
+      .catch(() => { throw new Error("Turbo never finished a morph that changed @ attributes"); });
+    await expectText(page, "#strict-label", "v2:2");
+    assert(await page.evaluate(() => document.querySelector("#strict-label").getAttribute("@text")) === "'v2:' + version",
+      "The morph did not copy the changed @text attribute");
+    await page.waitForFunction(() => document.querySelectorAll(".strict-row").length === 2);
+    await page.locator("#strict-inc").click();
+    await expectText(page, "#strict-label", "v2:3");
+  });
+}
+
 async function testTurboAutoPermanent(baseUrl, browser) {
   await withPage(browser, baseUrl, "/turbo/auto-permanent-a", async page => {
     await page.waitForFunction(() => window.__turboReady === true);
@@ -914,6 +951,7 @@ try {
       await testTurboFramesAndStreams(baseUrl, browser);
       await testTurboPermanent(baseUrl, browser);
       await testTurboAutoPermanent(baseUrl, browser);
+      await testTurboStrictAttributeNames(baseUrl, browser);
       await testOverlappingMounts(baseUrl, browser);
       await testBrowserEntryImports(baseUrl, browser);
       if (name === "chromium") await testExamples(baseUrl, browser);
